@@ -15,7 +15,7 @@
   # James' path
 RootPath <- "/Users/jamesdorey/Desktop/Uni/My_papers/NutDatabase/NutDatabase_Code"
   # Cass' path
-RootPath <- normalizePath("C:\\Users\\cassandran\\Desktop")
+RootPath <- normalizePath("C:/Users/cassandran/Documents/GitHub/NutDatabase_Code")
 
 # Set the working directory
 setwd(RootPath)
@@ -71,7 +71,18 @@ newNutDB_all <- readxl::read_xlsx(path = "dataR/AUSNUT 2023 - Food details - New
               # Remove the underscores that occur at the END ($) of a string
              stringr::str_remove("_$") %>% 
               # Replace double underscores with single ones 
-             stringr::str_replace_all("__","_")) 
+             stringr::str_replace_all("__","_")) %>%
+  # If Contains_Nuts_YN is empty: i) 2011-13 nut content data greater than 0, copied
+  # nut content = Y, OR ii) 2011-13 content = 0, nut content = N
+   dplyr::mutate(Contains_Nuts_YN = dplyr::if_else(is.na(Contains_Nuts_YN),
+                                                  dplyr::if_else(!Nut_Content_of_AUSNUT_2011_13_food > 0,
+                                                                 "N","Y"),
+                                                  Contains_Nuts_YN)) %>% 
+ #If Nut_Content is empty, copied nut content from 2011-13. If Nut_Content is
+  # non-numeric, deleted (n = 1). 
+   dplyr::mutate(Nut_Content = dplyr::if_else(is.na(Nut_Content),
+                                             Nut_Content_of_AUSNUT_2011_13_food,
+                                             Nut_Content %>% as.numeric()))
   # For the sake of the functions, remove all of ther non-recipe rows
 newNutDB <- newNutDB_all %>%    
     # ONLY select the rows that are recipes
@@ -79,7 +90,8 @@ newNutDB <- newNutDB_all %>%
 
   ##### 1.2 Recipes ####
   # Read in the recipes database from ABS website
-  # Please pop in the link to where it was downloaded from !!!!!
+  # Please pop in the link to where it was downloaded from 
+  # https://www.foodstandards.gov.au/science-data/food-nutrient-databases/ausnut/data-files
 recipeDB <- readxl::read_xlsx(path = "dataR/AUSNUT 2023 - Food nutrient recipes.xlsx",
                                 # Read in the sheet called "Food nutrient recipes"
                               sheet = "Food nutrient recipes", 
@@ -210,7 +222,7 @@ extractedData <- parallel::mclapply(
   X = testSurvey,
   FUN = ingredientSearcher,
     # ON PC you will need to set mc.cores to = 1
-  mc.cores = 10) %>% 
+  mc.cores = 1) %>% 
   dplyr::bind_rows()
 
 # Save this version of the data as a .csv fiel to start
